@@ -2,6 +2,16 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.6.0](https://github.com/rtuszik/sex/compare/ddab10df2d673d6d423f84c3590c841e4af6481d..v0.6.0) - 2026-12-04
+#### Features
+- (**connect**) create panes from sesh.toml (#23) - ([34feb70](https://github.com/rtuszik/sex/commit/34feb70c27cb424c9a1d708167bce889a46a5c7f)) - Robin Tuszik
+#### Continuous Integration
+- (**release**) pin mise tool versions and install only cocogitto (#24) - ([a9f6c2a](https://github.com/rtuszik/sex/commit/a9f6c2a83ad63e8d48fe894ee7d1452f411cc266)) - Robin Tuszik
+#### Miscellaneous Chores
+- (**deps**) update jdx/mise-action action to v5.2.10 (#21) - ([ddab10d](https://github.com/rtuszik/sex/commit/ddab10df2d673d6d423f84c3590c841e4af6481d)) - koalabot-rt[bot], koalabot-rt[bot]
+
+- - -
+
 ## [v0.5.0](https://github.com/rtuszik/sex/compare/9e6e2149fe555463783a425648faa3f69dae7a7a..v0.5.0) - 2026-11-19
 #### Features
 - (**plugin**) add command palette session and activity pickers - ([e32f9c2](https://github.com/rtuszik/sex/commit/e32f9c2098d7564097d9bda794d1dcfc7cbc0fee)) - Robin Tuszik
