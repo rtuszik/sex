@@ -101,6 +101,77 @@ func TestCreateRequest(t *testing.T) {
 	}
 }
 
+func TestCreatePanes(t *testing.T) {
+	c, f := newClient(`{"session_id":"session:new","initial_windows":[{"window_id":"window:1","block_ids":["block:1","block:2","block:3"]}]}`)
+	got, err := c.Create(context.Background(), CreateOpts{Windows: []Window{
+		{Cwd: "/src", Input: "nvim\n", Panes: []string{"make dev\n", ""}, Layout: "main-vertical"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.BlockIDs) != 1 || strings.Join(got.BlockIDs[0], ",") != "block:1,block:2,block:3" {
+		t.Fatalf("got %+v", got)
+	}
+	shell := func(input string) string {
+		if input != "" {
+			input = `,"initial_input":"` + input + `"`
+		}
+		return `{"block":{"flavor":"com.superlogical.terminal.shell","options":{"cwd":"/src"` + input + `}}}`
+	}
+	want := `{"initial_windows":[{"layout":{"split":{"after":{"split":{"after":` + shell("") + `,"before":` + shell(`make dev\n`) +
+		`,"direction":"vertical","ratio":0.5}},"before":` + shell(`nvim\n`) + `,"direction":"horizontal","ratio":0.5}}}],"label":""}`
+	if gotReq := mustJSON(t, f.calls[0].stdin); gotReq != want {
+		t.Fatalf("request\n got %s\nwant %s", gotReq, want)
+	}
+}
+
+// shape prints a layout as h(...) and v(...) groups of pane cwds.
+func shape(n node) string {
+	if n.Block != nil {
+		return n.Block.Options.Cwd
+	}
+	return n.Split.Direction[:1] + "(" + shape(n.Split.Before) + " " + shape(n.Split.After) + ")"
+}
+
+func TestArrange(t *testing.T) {
+	panes := func(n int) []node {
+		var out []node
+		for i := range n {
+			out = append(out, terminal(string(rune('a'+i)), ""))
+		}
+		return out
+	}
+	tests := []struct {
+		layout string
+		n      int
+		want   string
+	}{
+		{"", 1, "a"},
+		{"", 3, "h(a h(b c))"},
+		{"even-horizontal", 2, "h(a b)"},
+		{"even-vertical", 3, "v(a v(b c))"},
+		{"main-vertical", 1, "a"},
+		{"main-vertical", 3, "h(a v(b c))"},
+		{"main-horizontal", 3, "v(a h(b c))"},
+		{"tiled", 1, "a"},
+		{"tiled", 2, "v(a b)"},
+		{"tiled", 3, "v(h(a b) c)"},
+		{"tiled", 4, "v(h(a b) h(c d))"},
+		{"tiled", 5, "v(h(a b) v(h(c d) e))"},
+	}
+	for _, tt := range tests {
+		if got := shape(arrange(panes(tt.n), tt.layout)); got != tt.want {
+			t.Errorf("%s/%d: got %s, want %s", tt.layout, tt.n, got, tt.want)
+		}
+	}
+	if got := arrange(panes(3), "even-vertical").Split.Ratio; got != 1.0/3 {
+		t.Errorf("ratio %v", got)
+	}
+	if !ValidLayout("") || !ValidLayout("tiled") || ValidLayout("3d4f,80x24,0,0") {
+		t.Error("ValidLayout")
+	}
+}
+
 func TestSimpleCalls(t *testing.T) {
 	ctx := context.Background()
 	c, f := newClient("{}", "{}", "{}", "{}")

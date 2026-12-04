@@ -15,6 +15,8 @@ type WindowConfig struct {
 	Name          string
 	StartupScript string
 	Path          string
+	Panes         []string
+	Layout        string
 }
 
 // Entry mirrors one row of `sesh list --json`.
@@ -87,6 +89,19 @@ type NameSubstitution struct {
 	Regex   bool   `toml:"regex"`
 }
 
+type PaneConfig struct {
+	Name           string `toml:"name"`
+	StartupCommand string `toml:"startup_command"`
+	Focus          bool   `toml:"focus"`
+}
+
+// SessionConfig holds the first-window panes, which `sesh list --json` omits.
+type SessionConfig struct {
+	Name   string   `toml:"name"`
+	Panes  []string `toml:"panes"`
+	Layout string   `toml:"layout"`
+}
+
 // Config holds the sesh.toml keys sex reads itself; sesh resolves everything else.
 type Config struct {
 	Blacklist               []string           `toml:"blacklist"`
@@ -94,6 +109,26 @@ type Config struct {
 	GitDirLength            int                `toml:"git_dir_length"`
 	GitNamerUseWorktreeRoot bool               `toml:"git_namer_use_worktree_root"`
 	NameSubstitutions       []NameSubstitution `toml:"name_substitution"`
+	Panes                   []PaneConfig       `toml:"pane"`
+	Sessions                []SessionConfig    `toml:"session"`
+}
+
+func (c Config) Pane(name string) (PaneConfig, bool) {
+	for _, p := range c.Panes {
+		if p.Name == name {
+			return p, true
+		}
+	}
+	return PaneConfig{}, false
+}
+
+func (c Config) Session(name string) (SessionConfig, bool) {
+	for _, s := range c.Sessions {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return SessionConfig{}, false
 }
 
 func ConfigPath(explicit string) (string, error) {

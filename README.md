@@ -169,6 +169,13 @@ as `.` and `:`, are kept.
 The `windows` of a config session become [Rex](https://www.superlogical.com/rex/docs/) tabs. The first tab runs the
 startup command and keeps focus.
 
+The `panes` of a session or a window become splits in its tab. The `layout`
+values `even-horizontal`, `even-vertical`, `main-horizontal`, `main-vertical`,
+and `tiled` are supported. Without a `layout`, sex uses `even-horizontal`. For
+a custom layout string, sex prints a warning and uses `even-horizontal`. A pane
+with `focus` gets the focus in its tab. An undefined pane name stops the
+connect with an error. Panes of a `[[window]]` need sesh v2.35.0 or later.
+
 [Rex](https://www.superlogical.com/rex/docs/) does not record a session's directory. sex stores it in
 `$XDG_STATE_HOME/sex/state.json` and falls back to the working directory of
 the visible terminal for sessions it did not create.
@@ -189,6 +196,10 @@ alias, icon), `[[window]]`, `[[wildcard]]`, `[default_session]`, `import`,
 `blacklist`, and `sort_order`. sex reads `dir_length`, `git_dir_length`,
 `git_namer_use_worktree_root`, and `name_substitution` itself, from the main
 sesh.toml only, as [sesh](https://github.com/joshmedeski/sesh) does.
+
+sex also reads `[[pane]]` (name, startup_command, focus) and the `panes` and
+`layout` of a `[[session]]` itself, from the main sesh.toml only. sex ignores
+`zoom`, and the `panes` of `[[wildcard]]` and `[default_session]`.
 
 These keys behave differently:
 

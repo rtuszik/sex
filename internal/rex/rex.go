@@ -56,10 +56,13 @@ type AppClient struct {
 	Label string
 }
 
+// Window holds one tab. Panes are the inputs of the extra panes, in order.
 type Window struct {
-	Label string
-	Cwd   string
-	Input string
+	Label  string
+	Cwd    string
+	Input  string
+	Panes  []string
+	Layout string
 }
 
 type CreateOpts struct {
@@ -70,6 +73,8 @@ type CreateOpts struct {
 type Created struct {
 	SessionID string
 	WindowIDs []string
+	// BlockIDs holds the blocks of each window in pane order.
+	BlockIDs [][]string
 }
 
 type Client struct {
@@ -194,35 +199,26 @@ func (c *Client) AppClients(ctx context.Context) ([]AppClient, error) {
 }
 
 func (c *Client) Create(ctx context.Context, opts CreateOpts) (Created, error) {
-	type options struct {
-		Cwd          string `json:"cwd,omitempty"`
-		InitialInput string `json:"initial_input,omitempty"`
-	}
-	type block struct {
-		Flavor  string  `json:"flavor"`
-		Options options `json:"options"`
-	}
-	type layout struct {
-		Block block `json:"block"`
-	}
 	type window struct {
 		Label  string `json:"window_label,omitempty"`
-		Layout layout `json:"layout"`
+		Layout node   `json:"layout"`
 	}
 	req := struct {
 		Label   string   `json:"label"`
 		Windows []window `json:"initial_windows"`
 	}{Label: opts.Label}
 	for _, w := range opts.Windows {
-		req.Windows = append(req.Windows, window{
-			Label:  w.Label,
-			Layout: layout{Block: block{Flavor: TerminalFlavor, Options: options{Cwd: w.Cwd, InitialInput: w.Input}}},
-		})
+		panes := []node{terminal(w.Cwd, w.Input)}
+		for _, input := range w.Panes {
+			panes = append(panes, terminal(w.Cwd, input))
+		}
+		req.Windows = append(req.Windows, window{Label: w.Label, Layout: arrange(panes, w.Layout)})
 	}
 	var res struct {
 		SessionID string `json:"session_id"`
 		Windows   []struct {
-			WindowID string `json:"window_id"`
+			WindowID string   `json:"window_id"`
+			BlockIDs []string `json:"block_ids"`
 		} `json:"initial_windows"`
 	}
 	if err := c.Call(ctx, "session.create", req, &res); err != nil {
@@ -231,8 +227,13 @@ func (c *Client) Create(ctx context.Context, opts CreateOpts) (Created, error) {
 	created := Created{SessionID: res.SessionID}
 	for _, w := range res.Windows {
 		created.WindowIDs = append(created.WindowIDs, w.WindowID)
+		created.BlockIDs = append(created.BlockIDs, w.BlockIDs)
 	}
 	return created, nil
+}
+
+func terminal(cwd, input string) node {
+	return node{Block: &block{Flavor: TerminalFlavor, Options: blockOptions{Cwd: cwd, InitialInput: input}}}
 }
 
 func (c *Client) FocusWindow(ctx context.Context, sessionID, windowID string) error {

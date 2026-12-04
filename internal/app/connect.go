@@ -171,6 +171,15 @@ func (a *App) create(ctx context.Context, it Item, command string, running []Ite
 		it.entry = a.enrich(ctx, it.Path)
 	}
 	main := rex.Window{Cwd: it.Path, Input: inputLine(startupCommand(it, command))}
+	var first sesh.SessionConfig
+	if it.entry != nil && it.entry.Src == "config" {
+		first, _ = a.Config.Session(it.entry.Name)
+	}
+	focus := make([]int, 1)
+	var err error
+	if focus[0], err = a.addPanes(&main, first.Panes, first.Layout); err != nil {
+		return "", err
+	}
 	windows := []rex.Window{main}
 	if it.entry != nil {
 		for _, w := range it.entry.WindowConfigs {
@@ -178,12 +187,26 @@ func (a *App) create(ctx context.Context, it Item, command string, running []Ite
 			if cwd == "" {
 				cwd = it.Path
 			}
-			windows = append(windows, rex.Window{Label: w.Name, Cwd: a.expand(cwd), Input: inputLine(w.StartupScript)})
+			win := rex.Window{Label: w.Name, Cwd: a.expand(cwd), Input: inputLine(w.StartupScript)}
+			idx, err := a.addPanes(&win, w.Panes, w.Layout)
+			if err != nil {
+				return "", err
+			}
+			windows = append(windows, win)
+			focus = append(focus, idx)
 		}
 	}
 	created, err := a.Rex.Create(ctx, rex.CreateOpts{Label: it.Name, Windows: windows})
 	if err != nil {
 		return "", err
+	}
+	for i, blocks := range created.BlockIDs {
+		if i >= len(windows) || len(windows[i].Panes) == 0 || focus[i] >= len(blocks) {
+			continue
+		}
+		if err := a.Rex.FocusBlock(ctx, created.SessionID, blocks[focus[i]]); err != nil {
+			a.warnf("focusing pane: %v", err)
+		}
 	}
 	if len(created.WindowIDs) > 1 {
 		if err := a.Rex.FocusWindow(ctx, created.SessionID, created.WindowIDs[0]); err != nil {
@@ -197,6 +220,29 @@ func (a *App) create(ctx context.Context, it Item, command string, running []Ite
 		}
 	}
 	return created.SessionID, nil
+}
+
+// addPanes resolves pane names and returns the index of the pane to focus.
+func (a *App) addPanes(w *rex.Window, names []string, layout string) (int, error) {
+	focus := 0
+	for i, name := range names {
+		p, ok := a.Config.Pane(name)
+		if !ok {
+			return 0, fmt.Errorf("pane %q is not defined in sesh.toml", name)
+		}
+		w.Panes = append(w.Panes, inputLine(p.StartupCommand))
+		if p.Focus && focus == 0 {
+			focus = i + 1
+		}
+	}
+	if !rex.ValidLayout(layout) {
+		a.warnf("layout %q is not supported, using even-horizontal", layout)
+		layout = ""
+	}
+	if len(names) > 0 {
+		w.Layout = layout
+	}
+	return focus, nil
 }
 
 // enrich asks sesh for the wildcard and default_session settings of a plain directory.
