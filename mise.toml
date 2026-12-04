@@ -1,14 +1,14 @@
 [tools]
-cocogitto = "latest"
-go = "latest"
-golangci-lint = "latest"
-goreleaser = "latest"
-lua = "latest"
-opengrep = "latest"
-rumdl = "latest"
-stylua = "latest"
-yamlfmt = "latest"
-zizmor = "latest"
+cocogitto = "7.0.0"
+go = "1.27.3"
+golangci-lint = "2.15.0"
+goreleaser = "2.19.0"
+lua = "5.5.1"
+opengrep = "2.1.0"
+rumdl = "0.3.7"
+stylua = "2.6.0"
+yamlfmt = "0.21.0"
+zizmor = "1.33.1"
 
 [settings]
 lockfile = false
