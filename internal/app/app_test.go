@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -343,15 +344,86 @@ func TestConnectNameStartingWithIcon(t *testing.T) {
 }
 
 func equalCreate(a, b rex.CreateOpts) bool {
-	if a.Label != b.Label || len(a.Windows) != len(b.Windows) {
-		return false
+	return reflect.DeepEqual(a, b)
+}
+
+func TestConnectCreatesPanes(t *testing.T) {
+	f := newFixture(t)
+	f.app.Config = sesh.Config{
+		Panes: []sesh.PaneConfig{
+			{Name: "server", StartupCommand: "make dev"},
+			{Name: "tests", StartupCommand: "make watch", Focus: true},
+			{Name: "shell"},
+		},
+		Sessions: []sesh.SessionConfig{{Name: "dotfiles", Panes: []string{"server", "tests"}, Layout: "main-vertical"}},
 	}
-	for i := range a.Windows {
-		if a.Windows[i] != b.Windows[i] {
-			return false
-		}
+	f.sesh.Entries[1].WindowConfigs = []sesh.WindowConfig{
+		{Name: "git", StartupScript: "lazygit", Panes: []string{"shell"}, Layout: "3d4f,custom"},
+		{Name: "logs", Path: "~/logs"},
 	}
-	return true
+	f.rex.CreateRes = rex.Created{
+		SessionID: "session:new",
+		WindowIDs: []string{"window:1", "window:2", "window:3"},
+		BlockIDs:  [][]string{{"block:1", "block:2", "block:3"}, {"block:4", "block:5"}, {"block:6"}},
+	}
+	if _, err := f.app.Connect(context.Background(), "dotfiles", ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	want := rex.CreateOpts{Label: "dotfiles", Windows: []rex.Window{
+		{Cwd: "/home/me/.config", Input: "nvim '/home/me/.config'\n", Panes: []string{"make dev\n", "make watch\n"}, Layout: "main-vertical"},
+		{Label: "git", Cwd: "/home/me/.config", Input: "lazygit\n", Panes: []string{""}},
+		{Label: "logs", Cwd: "/home/me/logs"},
+	}}
+	if len(f.rex.Created) != 1 || !equalCreate(f.rex.Created[0], want) {
+		t.Fatalf("created %+v, want %+v", f.rex.Created, want)
+	}
+	assertSlice(t, f.rex.FocusedBlocks, []string{"session:new|block:3", "session:new|block:4"})
+	assertSlice(t, f.rex.Focused, []string{"session:new|window:1"})
+	if !strings.Contains(f.stderr.String(), `layout "3d4f,custom" is not supported`) {
+		t.Fatalf("stderr %q", f.stderr.String())
+	}
+}
+
+func TestConnectPaneFailures(t *testing.T) {
+	f := newFixture(t)
+	f.app.Config = sesh.Config{Sessions: []sesh.SessionConfig{{Name: "dotfiles", Panes: []string{"missing"}}}}
+	if _, err := f.app.Connect(context.Background(), "dotfiles", ConnectOptions{}); err == nil || !strings.Contains(err.Error(), `pane "missing" is not defined`) {
+		t.Fatalf("err = %v", err)
+	}
+	assertEqual(t, len(f.rex.Created), 0)
+
+	f = newFixture(t)
+	f.sesh.Entries[1].WindowConfigs[0].Panes = []string{"missing"}
+	if _, err := f.app.Connect(context.Background(), "dotfiles", ConnectOptions{}); err == nil {
+		t.Fatal("want error for a window pane")
+	}
+
+	f = newFixture(t)
+	f.app.Config = sesh.Config{
+		Panes:    []sesh.PaneConfig{{Name: "server"}},
+		Sessions: []sesh.SessionConfig{{Name: "dotfiles", Panes: []string{"server"}}},
+	}
+	f.rex.CreateRes = rex.Created{SessionID: "session:new", WindowIDs: []string{"window:1"}, BlockIDs: [][]string{{"block:1", "block:2"}}}
+	f.rex.FocusBlockErr = errors.New("focus failed")
+	if _, err := f.app.Connect(context.Background(), "dotfiles", ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	assertSlice(t, f.rex.FocusedBlocks, []string{"session:new|block:1"})
+	if !strings.Contains(f.stderr.String(), "focusing pane: focus failed") {
+		t.Fatalf("stderr %q", f.stderr.String())
+	}
+
+	// Older Rex output without block IDs.
+	f = newFixture(t)
+	f.app.Config = sesh.Config{
+		Panes:    []sesh.PaneConfig{{Name: "server", Focus: true}},
+		Sessions: []sesh.SessionConfig{{Name: "dotfiles", Panes: []string{"server"}}},
+	}
+	f.rex.CreateRes = rex.Created{SessionID: "session:new", WindowIDs: []string{"window:1"}, BlockIDs: [][]string{nil}}
+	if _, err := f.app.Connect(context.Background(), "dotfiles", ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, len(f.rex.FocusedBlocks), 0)
 }
 
 func TestConnectCommandOverridesStartup(t *testing.T) {
