@@ -271,10 +271,11 @@ type scope struct {
 	types map[string]*ast.TypeSpec
 	vars  map[string]ast.Expr // type or composite literal
 	adds  map[string][]ast.Expr
+	keys  map[string][]ast.Expr // m["k"] = v after creation
 }
 
 func (p *pkg) scopeOf(fn *ast.FuncDecl) *scope {
-	s := &scope{types: map[string]*ast.TypeSpec{}, vars: map[string]ast.Expr{}, adds: map[string][]ast.Expr{}}
+	s := &scope{types: map[string]*ast.TypeSpec{}, vars: map[string]ast.Expr{}, adds: map[string][]ast.Expr{}, keys: map[string][]ast.Expr{}}
 	if fn.Body == nil {
 		return s
 	}
@@ -297,6 +298,11 @@ func (p *pkg) scopeOf(fn *ast.FuncDecl) *scope {
 			}
 		case *ast.AssignStmt:
 			for i, l := range n.Lhs {
+				if ix, ok := l.(*ast.IndexExpr); ok && i < len(n.Rhs) {
+					if m, ok := ix.X.(*ast.Ident); ok {
+						s.keys[m.Name] = append(s.keys[m.Name], &ast.KeyValueExpr{Key: ix.Index, Value: n.Rhs[i]})
+					}
+				}
 				id, ok := l.(*ast.Ident)
 				if !ok || i >= len(n.Rhs) {
 					continue
@@ -453,7 +459,12 @@ func (p *pkg) valueFields(sc *scope, e ast.Expr, prefix string) (fs []field, sub
 			return nil, ""
 		}
 		if v, ok := sc.vars[e.Name]; ok {
-			return p.valueFields(sc, v, prefix)
+			fs, sub = p.valueFields(sc, v, prefix)
+			if extra := sc.keys[e.Name]; len(extra) > 0 {
+				more, _ := p.valueFields(sc, &ast.CompositeLit{Type: &ast.MapType{}, Elts: extra}, prefix)
+				fs = append(fs, more...)
+			}
+			return fs, sub
 		}
 	case *ast.UnaryExpr:
 		return p.valueFields(sc, e.X, prefix)
@@ -866,6 +877,13 @@ func (g *graph) scanLua(script, file string, src string) {
 				t[m[2]] = ""
 			}
 		}
+		if m := reLuaFor.FindStringSubmatch(code); m != nil {
+			if a, ok := resolve(m[2]); ok {
+				g.fields("response-field", a.owner, a.label, []field{{path: a.prefix}}, ev)
+				a.prefix += "[]"
+				aliases[m[1]] = a
+			}
+		}
 		flat := reLuaOrNil.ReplaceAllString(code, "$1")
 		for _, m := range reLuaChain.FindAllStringSubmatch(flat, -1) {
 			a, ok := aliases[m[1]]
@@ -903,13 +921,6 @@ func (g *graph) scanLua(script, file string, src string) {
 				aliases[m[1]] = alias{owner: owner, label: label}
 			}
 			continue
-		}
-		if m := reLuaFor.FindStringSubmatch(code); m != nil {
-			if a, ok := resolve(m[2]); ok {
-				g.fields("response-field", a.owner, a.label, []field{{path: a.prefix}}, ev)
-				a.prefix += "[]"
-				aliases[m[1]] = a
-			}
 		}
 	}
 }

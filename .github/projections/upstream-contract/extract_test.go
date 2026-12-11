@@ -83,6 +83,14 @@ func (c *Client) Focus(ctx context.Context, id string) error {
 	return c.Call(ctx, "block.method", map[string]any{"block_id": id, "method": "size"}, &res)
 }
 
+func (c *Client) Perform(ctx context.Context, id, action string, args any) error {
+	req := map[string]any{"client_id": id, "action": action}
+	if args != nil {
+		req["args"] = args
+	}
+	return c.Call(ctx, "client.perform", req, nil)
+}
+
 func (c *Client) Probe(ctx context.Context) error {
 	_, err := c.read(ctx, probeScript, "do", "-")
 	return err
@@ -95,6 +103,7 @@ for _, s in ipairs(list.sessions or {}) do
   for _, w in ipairs((view or {}).windows or {}) do
     local x = w.focused_block_id
   end
+  for i, w in ipairs(view.windows or {}) do labels[w.window_id] = { label = w.label, index = i } end
 end
 `
 
@@ -121,6 +130,8 @@ func TestScanGoAndLua(t *testing.T) {
 		"sends:session.attach_all .event_scope",
 		"reads:session.attach_all .sessions[].session_id",
 		"reads:session.view .windows[].focused_block_id",
+		"reads:session.view .windows[].label",
+		"sends:client.perform .client_id", "sends:client.perform .args",
 	)
 }
 

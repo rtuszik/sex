@@ -113,10 +113,10 @@ jobs:
                   echo "No contract changes. Nothing posted." >> "$GITHUB_STEP_SUMMARY"
                   exit 0
                 fi
-                [ "$CHANGED" = true ] && msg="Posted the contract diff." || msg="No contract changes. Updated the earlier preview."
-                echo "$msg" >> "$GITHUB_STEP_SUMMARY"
                 if [ -n "$id" ]; then
                   gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
                 else
                   gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
                 fi
+                [ "$CHANGED" = true ] && msg="Posted the contract diff." || msg="No contract changes. Updated the earlier preview."
+                echo "$msg" >> "$GITHUB_STEP_SUMMARY"
