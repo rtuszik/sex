@@ -9,6 +9,7 @@ import (
 
 type Client struct {
 	run execx.Runner
+	cwd string
 	bin string
 }
 
@@ -20,6 +21,6 @@ func (c *Client) Add(ctx context.Context, path string) error {
 }
 
 func (c *Client) Query(ctx context.Context, query string) (string, error) {
-	out, err := c.run.Run(ctx, execx.Cmd{Name: c.bin, Args: []string{"query", query}})
+	out, err := c.run.Run(ctx, execx.Cmd{Name: c.bin, Args: []string{"query", "--exclude", c.cwd, query}})
 	return strings.TrimSpace(string(out)), err
 }

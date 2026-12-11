@@ -272,3 +272,7 @@ func (c *Client) BlockOwner(ctx context.Context, sessionID, blockID string) (str
 	}
 	return res.Owner, nil
 }
+
+func (c *Client) Rename(ctx context.Context, sessionID, label string) error {
+	return c.Call(ctx, "session.rename", map[string]string{"session_id": sessionID, "label": label}, nil)
+}

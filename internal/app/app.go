@@ -81,6 +81,7 @@ type Item struct {
 	Current   bool       `json:"current,omitempty"`
 	Score     float64    `json:"score,omitempty"`
 	Icon      string     `json:"icon,omitempty"`
+	Alias     string     `json:"alias,omitempty"`
 
 	entry         *sesh.Entry
 	blockID       string
