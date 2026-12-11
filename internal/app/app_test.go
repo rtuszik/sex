@@ -773,6 +773,25 @@ func TestExpandAndHelpers(t *testing.T) {
 	nilEnv.warnf("dropped")
 }
 
+func TestResolveClientRetriesFailedWhoami(t *testing.T) {
+	f := newFixture(t)
+	f.rex.Apps = append(f.rex.Apps, rex.AppClient{ID: "client:phone", Label: "iPhone"})
+	f.rex.Owner = "client:phone"
+	f.env["REX_BLOCK"] = "block:me"
+	f.rex.WhoamiErr = errors.New("down")
+	if _, err := f.app.ResolveClient(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "several Rex apps") {
+		t.Fatalf("err = %v", err)
+	}
+	f.rex.WhoamiErr = nil
+	f.rex.Location = rex.Location{SessionID: "session:me", BlockID: "block:me"}
+	got, err := f.app.ResolveClient(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, got, "client:phone")
+	assertEqual(t, f.rex.WhoamiCalls, 2)
+}
+
 func TestResolveClientAsksOwnerOfCurrentTerminal(t *testing.T) {
 	f := newFixture(t)
 	f.rex.Apps = append(f.rex.Apps, rex.AppClient{ID: "client:phone", Label: "iPhone"})

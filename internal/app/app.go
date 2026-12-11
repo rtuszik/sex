@@ -72,7 +72,6 @@ type App struct {
 	Getenv func(string) string
 	Stderr io.Writer
 
-	asked       bool
 	hereSession string
 }
 
@@ -144,14 +143,13 @@ func (a *App) ResolveClient(ctx context.Context, explicit string) (string, error
 	return "", fmt.Errorf("several Rex apps are connected, pass --client: %s", strings.Join(names, ", "))
 }
 
-// here returns the pane sex runs in and its session, asked once. Rex no longer sets REX_SESSION.
+// here returns the pane sex runs in and its session; only a match is kept. Rex no longer sets REX_SESSION.
 func (a *App) here(ctx context.Context) (session, block string) {
 	block = a.env("REX_BLOCK")
 	if block == "" {
 		return "", ""
 	}
-	if !a.asked {
-		a.asked = true
+	if a.hereSession == "" {
 		if loc, err := a.Rex.Whoami(ctx); err == nil && loc.BlockID == block {
 			a.hereSession = loc.SessionID
 		}
