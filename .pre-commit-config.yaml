@@ -2,8 +2,6 @@
 # yaml-language-server: $schema=https://www.schemastore.org/prek.json
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
-# generated projections renderer bundles, committed as built
-exclude: ^\.github/projections/[^/]+/renderer/dist/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

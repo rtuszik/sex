@@ -1,8 +1,8 @@
 node_modules/
 test-results/
 playwright-report/
-# dist/ is the bundle viewers load: commit it, even where the repository ignores dist/.
-!dist/
+# built in CI and locally with `aube run build`
+dist/
 # The package's own files, sources included (the definition declares src/ and package.json, and projections read
 # them from Git): commit them, even where the repository ignores such files.
 !/package.json

@@ -1,0 +1,73 @@
+---
+name: projections
+
+on:
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: projections-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    public-api:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write # image on the projections-previews branch
+            pull-requests: write
+        env:
+            BASE: ${{ github.event.pull_request.base.sha }}
+            HEAD: ${{ github.event.pull_request.head.sha }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                fetch-depth: 0
+                persist-credentials: false
+            - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                install_args: go aube prek github:githubnext/projections # prek: postinstall hook
+            - name: Render diff
+              id: render
+              run: |
+                (cd .github/projections/public-api/renderer && aube install --frozen-lockfile && aube run build)
+                # extractor runs with GOPROXY=off: prefetch both sides' modules
+                for rev in "$BASE" "$HEAD"; do
+                  mkdir -p "$RUNNER_TEMP/$rev"
+                  git show "$rev:go.mod" > "$RUNNER_TEMP/$rev/go.mod"
+                  git show "$rev:go.sum" > "$RUNNER_TEMP/$rev/go.sum"
+                  (cd "$RUNNER_TEMP/$rev" && go mod download)
+                done
+                doc="$RUNNER_TEMP/public-api.json"
+                projections compare "$BASE...$HEAD" -p public-api --trust --definition-revision working-tree --json > "$doc"
+                if [ "$(jq '.comparison.changes | length' "$doc")" -gt 0 ]; then
+                  # dist/ is gitignored, so pass the built bundle explicitly
+                  projections show --from "$doc" --projections .github/projections --png "$RUNNER_TEMP/public-api.png" --scale 2
+                  echo changed=true >> "$GITHUB_OUTPUT"
+                fi
+            - name: Post to pull request
+              if: steps.render.outputs.changed && github.event.pull_request.head.repo.full_name == github.repository
+              env:
+                GH_TOKEN: ${{ github.token }}
+                REPO: ${{ github.repository }}
+                PR: ${{ github.event.pull_request.number }}
+              run: |
+                path="pull/$PR/public-api.png"
+                gh api "repos/$REPO/branches/projections-previews" --silent 2>/dev/null ||
+                  gh api "repos/$REPO/git/refs" -f ref=refs/heads/projections-previews -f sha="$BASE" --silent
+                old=$(gh api "repos/$REPO/contents/$path?ref=projections-previews" --jq .sha 2>/dev/null || true)
+                base64 -w0 "$RUNNER_TEMP/public-api.png" > "$RUNNER_TEMP/png.b64"
+                sha=$(jq -n --rawfile content "$RUNNER_TEMP/png.b64" --arg old "$old" --arg msg "public-api preview for #$PR" \
+                  '{branch: "projections-previews", message: $msg, content: $content} + (if $old == "" then {} else {sha: $old} end)' |
+                  gh api -X PUT "repos/$REPO/contents/$path" --input - --jq .commit.sha)
+                body="<!-- projections:public-api -->
+                ### Public API changes at \`${HEAD:0:7}\`
+                ![public API diff](https://raw.githubusercontent.com/$REPO/$sha/$path)"
+                id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+                  --jq '.[] | select(.body | startswith("<!-- projections:public-api -->")) | .id' | head -1)
+                if [ -n "$id" ]; then
+                  gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+                else
+                  gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+                fi
