@@ -12,7 +12,7 @@ for _, s in ipairs(list.sessions or {}) do
   end
   local blocks = rex.call("session.list_blocks", { session_id = s.session_id })
   for _, b in ipairs((blocks or {}).blocks or {}) do
-    if b.creator_name == terminal and b.window_id ~= nil then
+    if b.window_id ~= nil then
       local args = { session_id = s.session_id, block_id = b.block_id, method = "program_status", args = {} }
       local status = rex.call("block.method", args)
       if status ~= nil and #(status.records or {}) > 0 then
