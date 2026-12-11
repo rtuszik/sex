@@ -1,0 +1,55 @@
+{
+  "id": "public-api",
+  "title": "sex public API",
+  "extractor": {
+    "sources": [
+      ".github/projections/public-api/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/public-api/extract.go"
+    ]
+  },
+  "inputs": {
+    "plugin": "plugin/sex.lua",
+    "loaders": [
+      "lua/sex.lua",
+      "plugin/loader.lua"
+    ],
+    "outputs": {
+      "sex list": "Item",
+      "sex activity": "ActivityItem"
+    }
+  },
+  "renderer": {
+    "sources": [
+      ".github/projections/public-api/renderer/src",
+      ".github/projections/public-api/renderer/package.json"
+    ],
+    "bundle": ".github/projections/public-api/renderer/dist"
+  },
+  "execution": {
+    "scope": [
+      "go.mod",
+      "go.sum",
+      "cmd",
+      "internal",
+      "lua",
+      "plugin"
+    ],
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000
+  }
+}
