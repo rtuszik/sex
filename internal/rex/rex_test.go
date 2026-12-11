@@ -325,6 +325,23 @@ func TestBlockOwner(t *testing.T) {
 	}
 }
 
+func TestWhoami(t *testing.T) {
+	c, f := newClient(`{"session_id":"session:1","window_id":"window:1","block_id":"block:1","api_revision":24}`)
+	got, err := c.Whoami(context.Background())
+	if err != nil || got != (Location{SessionID: "session:1", WindowID: "window:1", BlockID: "block:1"}) {
+		t.Fatalf("got %+v, err %v", got, err)
+	}
+	if got := strings.Join(f.calls[0].args, " "); got != "--autostart=false whoami --json" {
+		t.Fatalf("args %s", got)
+	}
+	if _, err := New(&fake{outputs: []string{"nope"}}, "rex").Whoami(context.Background()); err == nil || !strings.Contains(err.Error(), "decoding whoami") {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := New(&fake{errs: []error{errors.New("down")}}, "rex").Whoami(context.Background()); err == nil {
+		t.Fatal("want error")
+	}
+}
+
 func TestMutatingCallsMayAutostart(t *testing.T) {
 	c, f := newClient("{}")
 	if err := c.Destroy(context.Background(), "session:1"); err != nil {

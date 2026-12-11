@@ -22,6 +22,9 @@ type Rex struct {
 	Owner         string
 	OwnerErr      error
 	OwnerQueries  []string
+	Location      rex.Location
+	WhoamiErr     error
+	WhoamiCalls   int
 	Activities    []rex.Activity
 	ActivityErr   error
 	FocusedBlocks []string
@@ -50,6 +53,11 @@ func (r *Rex) AppClients(context.Context) ([]rex.AppClient, error) { return r.Ap
 func (r *Rex) BlockOwner(_ context.Context, sessionID, blockID string) (string, error) {
 	r.OwnerQueries = append(r.OwnerQueries, sessionID+"|"+blockID)
 	return r.Owner, r.OwnerErr
+}
+
+func (r *Rex) Whoami(context.Context) (rex.Location, error) {
+	r.WhoamiCalls++
+	return r.Location, r.WhoamiErr
 }
 
 func (r *Rex) Activity(context.Context) ([]rex.Activity, error) { return r.Activities, r.ActivityErr }

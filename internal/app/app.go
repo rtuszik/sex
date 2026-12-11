@@ -25,6 +25,7 @@ type Rex interface {
 	Snapshot(ctx context.Context, clientID string) ([]rex.Snapshot, error)
 	AppClients(ctx context.Context) ([]rex.AppClient, error)
 	BlockOwner(ctx context.Context, sessionID, blockID string) (string, error)
+	Whoami(ctx context.Context) (rex.Location, error)
 	Activity(ctx context.Context) ([]rex.Activity, error)
 	FocusBlock(ctx context.Context, sessionID, blockID string) error
 	SelectWindow(ctx context.Context, clientID, sessionID, windowID string) error
@@ -70,6 +71,8 @@ type App struct {
 	Cwd    string
 	Getenv func(string) string
 	Stderr io.Writer
+
+	hereSession string
 }
 
 type Item struct {
@@ -140,9 +143,23 @@ func (a *App) ResolveClient(ctx context.Context, explicit string) (string, error
 	return "", fmt.Errorf("several Rex apps are connected, pass --client: %s", strings.Join(names, ", "))
 }
 
+// here returns the pane sex runs in and its session; only a match is kept. Rex no longer sets REX_SESSION.
+func (a *App) here(ctx context.Context) (session, block string) {
+	block = a.env("REX_BLOCK")
+	if block == "" {
+		return "", ""
+	}
+	if a.hereSession == "" {
+		if loc, err := a.Rex.Whoami(ctx); err == nil && loc.BlockID == block {
+			a.hereSession = loc.SessionID
+		}
+	}
+	return a.hereSession, block
+}
+
 func (a *App) terminalOwner(ctx context.Context, apps []rex.AppClient) string {
-	session, block := a.env("REX_SESSION"), a.env("REX_BLOCK")
-	if session == "" || block == "" {
+	session, block := a.here(ctx)
+	if session == "" {
 		return ""
 	}
 	owner, err := a.Rex.BlockOwner(ctx, session, block)
@@ -172,7 +189,7 @@ func (a *App) sessions(ctx context.Context, clientID string) ([]Item, error) {
 	if len(snaps) > 0 && !snaps[0].ShownAt.IsZero() {
 		current = snaps[0].ID
 	} else {
-		current = a.env("REX_SESSION")
+		current, _ = a.here(ctx)
 	}
 	items := make([]Item, 0, len(snaps))
 	for _, s := range snaps {

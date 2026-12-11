@@ -261,6 +261,25 @@ func (c *Client) Capture(ctx context.Context, sessionID, blockID string) (string
 	return string(out), err
 }
 
+type Location struct {
+	SessionID string `json:"session_id"`
+	WindowID  string `json:"window_id"`
+	BlockID   string `json:"block_id"`
+}
+
+// Whoami returns the session, tab and pane that rex finds from REX_BLOCK.
+func (c *Client) Whoami(ctx context.Context) (Location, error) {
+	var loc Location
+	out, err := c.read(ctx, nil, "whoami", "--json")
+	if err != nil {
+		return loc, err
+	}
+	if err := json.Unmarshal(out, &loc); err != nil {
+		return loc, fmt.Errorf("rex: decoding whoami: %w", err)
+	}
+	return loc, nil
+}
+
 // BlockOwner returns the client that controls the terminal's size, the app it is shown in.
 func (c *Client) BlockOwner(ctx context.Context, sessionID, blockID string) (string, error) {
 	var res struct {
