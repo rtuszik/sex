@@ -99,6 +99,9 @@ func TestResolveClient(t *testing.T) {
 		apps     []rex.AppClient
 		appsErr  error
 		block    bool
+		session  bool
+		here     rex.Location
+		hereErr  error
 		owner    string
 		ownerErr error
 		want     string
@@ -115,6 +118,9 @@ func TestResolveClient(t *testing.T) {
 		{name: "several, terminal owner", apps: two, block: true, owner: "client:bbbb2222", want: "client:bbbb2222"},
 		{name: "several, owner not an app", apps: two, block: true, owner: "client:web", wantErr: "several Rex apps"},
 		{name: "several, owner error", apps: two, block: true, ownerErr: errors.New("gone"), wantErr: "several Rex apps"},
+		{name: "several, REX_SESSION alone", apps: two, session: true, owner: "client:bbbb2222", wantErr: "several Rex apps"},
+		{name: "several, whoami error", apps: two, block: true, hereErr: errors.New("down"), owner: "client:bbbb2222", wantErr: "several Rex apps"},
+		{name: "several, whoami other pane", apps: two, block: true, here: rex.Location{SessionID: "session:x", BlockID: "block:x"}, owner: "client:bbbb2222", wantErr: "several Rex apps"},
 		{name: "rex error", appsErr: errors.New("down"), wantErr: "down"},
 	}
 	for _, tt := range tests {
@@ -124,7 +130,15 @@ func TestResolveClient(t *testing.T) {
 			f.env["REX_CLIENT"] = tt.env
 			f.rex.Owner, f.rex.OwnerErr = tt.owner, tt.ownerErr
 			if tt.block {
-				f.env["REX_SESSION"], f.env["REX_BLOCK"] = "session:me", "block:me"
+				f.env["REX_BLOCK"] = "block:me"
+				f.rex.Location = rex.Location{SessionID: "session:me", BlockID: "block:me"}
+			}
+			if tt.here.BlockID != "" {
+				f.rex.Location = tt.here
+			}
+			f.rex.WhoamiErr = tt.hereErr
+			if tt.session {
+				f.env["REX_SESSION"] = "session:me"
 			}
 			got, err := f.app.ResolveClient(ctx, tt.explicit)
 			if tt.wantErr != "" {
@@ -177,7 +191,21 @@ func TestListSourceFlags(t *testing.T) {
 	}
 }
 
-func TestListCurrentFallsBackToEnv(t *testing.T) {
+func TestListCurrentFallsBackToTerminal(t *testing.T) {
+	f := newFixture(t)
+	for i := range f.rex.Snaps {
+		f.rex.Snaps[i].ShownAt = time.Time{}
+	}
+	f.env["REX_BLOCK"] = "block:c"
+	f.rex.Location = rex.Location{SessionID: "session:c", BlockID: "block:c"}
+	items, err := f.app.List(context.Background(), ListOptions{Rex: true, HideCurrent: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSlice(t, names(items), []string{"rex:api", "rex:web"})
+}
+
+func TestListCurrentIgnoresStaleSessionEnv(t *testing.T) {
 	f := newFixture(t)
 	for i := range f.rex.Snaps {
 		f.rex.Snaps[i].ShownAt = time.Time{}
@@ -187,7 +215,8 @@ func TestListCurrentFallsBackToEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertSlice(t, names(items), []string{"rex:api", "rex:web"})
+	assertSlice(t, names(items), []string{"rex:api", "rex:web", "rex:notes"})
+	assertEqual(t, f.rex.WhoamiCalls, 0)
 }
 
 func TestListBlacklist(t *testing.T) {
@@ -748,13 +777,17 @@ func TestResolveClientAsksOwnerOfCurrentTerminal(t *testing.T) {
 	f := newFixture(t)
 	f.rex.Apps = append(f.rex.Apps, rex.AppClient{ID: "client:phone", Label: "iPhone"})
 	f.rex.Owner = "client:phone"
-	f.env["REX_SESSION"], f.env["REX_BLOCK"] = "session:me", "block:me"
-	got, err := f.app.ResolveClient(context.Background(), "")
-	if err != nil {
-		t.Fatal(err)
+	f.env["REX_BLOCK"] = "block:me"
+	f.rex.Location = rex.Location{SessionID: "session:me", BlockID: "block:me"}
+	for range 2 {
+		got, err := f.app.ResolveClient(context.Background(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertEqual(t, got, "client:phone")
 	}
-	assertEqual(t, got, "client:phone")
-	assertSlice(t, f.rex.OwnerQueries, []string{"session:me|block:me"})
+	assertSlice(t, f.rex.OwnerQueries, []string{"session:me|block:me", "session:me|block:me"})
+	assertEqual(t, f.rex.WhoamiCalls, 1)
 }
 
 func TestConnectBackgroundWithoutServer(t *testing.T) {
