@@ -1,0 +1,27 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "palette-pickers",
+      "title": "Palette pickers (e32f9c2)",
+      "projectionId": "public-api",
+      "before": "e32f9c2~1",
+      "after": "e32f9c2"
+    },
+    {
+      "id": "activity-picker",
+      "title": "Activity picker (e9ae59b)",
+      "projectionId": "public-api",
+      "before": "e9ae59b~1",
+      "after": "e9ae59b"
+    },
+    {
+      "id": "plugin-from-binary",
+      "title": "Plugin loaded from binary (529b9c9)",
+      "projectionId": "public-api",
+      "before": "529b9c9~1",
+      "after": "529b9c9"
+    }
+  ]
+}
