@@ -40,7 +40,7 @@ description = "Run tests with coverage"
 run = [
   "go test -race -coverprofile=coverage.out ./...",
   "go tool cover -func=coverage.out | tail -1",
-  "go test -race ./.github/projections/public-api",
+  "go test -race ./.github/projections/public-api ./.github/projections/upstream-contract",
 ]
 
 [tasks.lint]

@@ -30,27 +30,31 @@ jobs:
             - name: Render diff
               id: render
               run: |
-                (cd .github/projections/public-api/renderer && aube install --frozen-lockfile && aube run build)
-                # extractor runs with GOPROXY=off: prefetch both sides' modules
+                for id in public-api upstream-contract; do
+                  (cd ".github/projections/$id/renderer" && aube install --frozen-lockfile && aube run build)
+                done
+                # extractors run with GOPROXY=off: prefetch both sides' modules
                 for rev in "$BASE" "$HEAD"; do
                   mkdir -p "$RUNNER_TEMP/$rev"
                   git show "$rev:go.mod" > "$RUNNER_TEMP/$rev/go.mod"
                   git show "$rev:go.sum" > "$RUNNER_TEMP/$rev/go.sum"
                   (cd "$RUNNER_TEMP/$rev" && go mod download)
                 done
-                doc="$RUNNER_TEMP/public-api.json"
                 mkdir -p out
-                projections compare "$BASE...$HEAD" -p public-api --trust --definition-revision working-tree --json > "$doc"
-                if [ "$(jq '.comparison.changes | length' "$doc")" -gt 0 ]; then
-                  # dist/ is gitignored, so pass the built bundle explicitly
-                  projections show --from "$doc" --projections .github/projections --png out/public-api.png --scale 2
-                  echo changed=true >> "$GITHUB_OUTPUT"
-                fi
+                for id in public-api upstream-contract; do
+                  doc="$RUNNER_TEMP/$id.json"
+                  projections compare "$BASE...$HEAD" -p "$id" --trust --definition-revision working-tree --json > "$doc"
+                  if [ "$(jq '.comparison.changes | length' "$doc")" -gt 0 ]; then
+                    # dist/ is gitignored, so pass the built bundle explicitly
+                    projections show --from "$doc" --projections .github/projections --png "out/$id.png" --scale 2
+                    echo changed=true >> "$GITHUB_OUTPUT"
+                  fi
+                done
             - if: steps.render.outputs.changed == 'true'
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                name: public-api-preview
-                path: out/public-api.png
+                name: projections-preview
+                path: out/*.png
                 if-no-files-found: error
 
     # runs no PR code: the write token stays out of the render job
@@ -72,39 +76,44 @@ jobs:
             - if: needs.render.outputs.changed == 'true'
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                name: public-api-preview
+                name: projections-preview
             - name: Post preview
               run: |
                 marker='<!-- projections:public-api -->'
                 id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
                   --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
                 if [ "$CHANGED" = true ]; then
-                  path="pull/$PR/public-api.png"
                   # another PR may create the branch at the same time
                   gh api "repos/$REPO/branches/projections-previews" --silent 2>/dev/null ||
                     gh api "repos/$REPO/git/refs" -f ref=refs/heads/projections-previews -f sha="$BASE" --silent ||
                     gh api "repos/$REPO/branches/projections-previews" --silent
-                  base64 -w0 public-api.png > "$RUNNER_TEMP/png.b64"
-                  for attempt in 1 2 3; do
-                    old=$(gh api "repos/$REPO/contents/$path?ref=projections-previews" --jq .sha 2>/dev/null || true)
-                    sha=$(jq -n --rawfile content "$RUNNER_TEMP/png.b64" --arg old "$old" --arg msg "public-api preview for #$PR" \
-                      '{branch: "projections-previews", message: $msg, content: $content} + (if $old == "" then {} else {sha: $old} end)' |
-                      gh api -X PUT "repos/$REPO/contents/$path" --input - --jq .commit.sha) && break
-                    [ "$attempt" = 3 ] && exit 1
-                    sleep 2
-                  done
                   body="$marker
-                ### Public API changes at \`${HEAD:0:7}\`
-                ![public API diff](https://raw.githubusercontent.com/$REPO/$sha/$path)"
+                ### Contract changes at \`${HEAD:0:7}\`"
+                  for png in *.png; do
+                    path="pull/$PR/$png"
+                    base64 -w0 "$png" > "$RUNNER_TEMP/png.b64"
+                    for attempt in 1 2 3; do
+                      old=$(gh api "repos/$REPO/contents/$path?ref=projections-previews" --jq .sha 2>/dev/null || true)
+                      sha=$(jq -n --rawfile content "$RUNNER_TEMP/png.b64" --arg old "$old" --arg msg "$png preview for #$PR" \
+                        '{branch: "projections-previews", message: $msg, content: $content} + (if $old == "" then {} else {sha: $old} end)' |
+                        gh api -X PUT "repos/$REPO/contents/$path" --input - --jq .commit.sha) && break
+                      [ "$attempt" = 3 ] && exit 1
+                      sleep 2
+                    done
+                    body="$body
+
+                #### ${png%.png}
+                ![${png%.png} diff](https://raw.githubusercontent.com/$REPO/$sha/$path)"
+                  done
                 elif [ -n "$id" ]; then
                   body="$marker
-                ### Public API
+                ### Contract
                 No changes at \`${HEAD:0:7}\`."
                 else
-                  echo "No public API changes. Nothing posted." >> "$GITHUB_STEP_SUMMARY"
+                  echo "No contract changes. Nothing posted." >> "$GITHUB_STEP_SUMMARY"
                   exit 0
                 fi
-                [ "$CHANGED" = true ] && msg="Posted the public API diff." || msg="No public API changes. Updated the earlier preview."
+                [ "$CHANGED" = true ] && msg="Posted the contract diff." || msg="No contract changes. Updated the earlier preview."
                 echo "$msg" >> "$GITHUB_STEP_SUMMARY"
                 if [ -n "$id" ]; then
                   gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
