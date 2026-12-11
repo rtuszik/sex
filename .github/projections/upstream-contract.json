@@ -1,0 +1,54 @@
+{
+  "id": "upstream-contract",
+  "title": "sex upstream contract",
+  "extractor": {
+    "sources": [
+      ".github/projections/upstream-contract/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/upstream-contract/extract.go"
+    ]
+  },
+  "inputs": {
+    "packages": {
+      "internal/rex": "rex",
+      "internal/sesh": "sesh",
+      "internal/zoxide": "zoxide",
+      "internal/namer": "git"
+    },
+    "configs": {
+      "internal/sesh": "sesh.toml"
+    }
+  },
+  "renderer": {
+    "sources": [
+      ".github/projections/upstream-contract/renderer/src",
+      ".github/projections/upstream-contract/renderer/package.json"
+    ],
+    "bundle": ".github/projections/upstream-contract/renderer/dist"
+  },
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000,
+    "scope": [
+      "go.mod",
+      "internal/rex",
+      "internal/sesh",
+      "internal/zoxide",
+      "internal/namer"
+    ]
+  }
+}
