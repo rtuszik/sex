@@ -288,7 +288,7 @@ var (
 	reStrField  = regexp.MustCompile(`(?m)^\s*(name|title|category|keywords)\s*=\s*"([^"]*)"`)
 	reArgv      = regexp.MustCompile(`argv\(opts,\s*([^)]*)\)`)
 	reArgvTable = regexp.MustCompile(`\{\s*opts\.bin,\s*([^}]*)\}`)
-	rePicker    = regexp.MustCompile(`open_picker\(opts,\s*ctx,\s*"[^"]*",\s*\{([^}]*)\}\)`)
+	rePicker    = regexp.MustCompile(`open_picker\(opts,\s*ctx,\s*(?:"[^"]*",\s*)?\{([^}]*)\}\)`)
 	reExec      = regexp.MustCompile(`rex\.exec\s*\(?\s*\{\s*\w+,\s*([^}]*)\}`)
 	reString    = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 	reFlag      = regexp.MustCompile(`"(--[a-z][a-z0-9-]*)"`)
@@ -471,12 +471,7 @@ func (g *graph) parseInvocation(tokens []string, extra map[string]bool) invocati
 			continue
 		}
 		if positional {
-			next := inv.path + " " + t
-			if _, ok := g.commands[next]; ok || inv.path == "sex" {
-				inv.path = next
-				continue
-			}
-			positional = false
+			inv.path += " " + t
 		}
 	}
 	for f := range extra {
@@ -511,6 +506,58 @@ func (g *graph) wire(from string, inv invocation, reads []string, outputs map[st
 				Data: map[string]any{"declared": false, "command": inv.path, "typed": outputs[inv.path] != ""}})
 		}
 		g.link("reads", from, id, "inferred")
+	}
+}
+
+// scanPlugin adds the plugin, its actions and the invocations they make.
+func (g *graph) scanPlugin(src, path string, outputs map[string]string) {
+	g.add(entity{ID: "plugin", Kind: "plugin", Label: "Rex plugin",
+		Data: map[string]any{"path": path}, Evidence: []evidence{{Kind: "file", Source: path}}})
+	uses := helpers(topFuncs(src))
+	for _, loc := range reAction.FindAllStringIndex(src, -1) {
+		text := block(src, loc[1]-1)
+		fields := map[string]string{}
+		for _, m := range reStrField.FindAllStringSubmatch(text, -1) {
+			if _, seen := fields[m[1]]; !seen {
+				fields[m[1]] = m[2]
+			}
+		}
+		if fields["name"] == "" {
+			continue
+		}
+		id := "action:" + fields["name"]
+		g.add(entity{ID: id, Kind: "action", Label: fields["name"], Confidence: "inferred",
+			Data:     map[string]any{"title": fields["title"], "category": fields["category"], "keywords": fields["keywords"]},
+			Evidence: []evidence{{Kind: "file", Source: path, Location: &location{Line: lineOf(src, loc[0])}}}})
+		g.link("registers", "plugin", id, "inferred")
+		use := uses(text)
+		var reads []string
+		for r := range set(reRead, text) {
+			reads = append(reads, r)
+		}
+		sort.Strings(reads)
+		var calls []string
+		rest := text
+		for _, re := range []*regexp.Regexp{reArgv, rePicker, reArgvTable} {
+			for _, m := range re.FindAllStringSubmatch(rest, -1) {
+				calls = append(calls, m[1])
+			}
+			rest = re.ReplaceAllString(rest, "")
+		}
+		// flags appended outside the call, e.g. argv[#argv + 1] = "--client"
+		extra := set(reFlag, rest)
+		for f := range use.flags {
+			extra[f] = true
+		}
+		for _, c := range calls {
+			g.wire(id, g.parseInvocation(literals(c), extra), reads, outputs)
+		}
+		for o := range use.options {
+			g.link("configures", "option:"+o, id, "inferred")
+		}
+		for o := range set(reOpt, text) {
+			g.link("configures", "option:"+o, id, "inferred")
+		}
 	}
 }
 
@@ -622,54 +669,7 @@ func main() {
 	var luaSources []string
 	if src, ok := readFile(root, in.Plugin); ok {
 		luaSources = append(luaSources, src)
-		g.add(entity{ID: "plugin", Kind: "plugin", Label: "Rex plugin",
-			Data: map[string]any{"path": in.Plugin}, Evidence: []evidence{{Kind: "file", Source: in.Plugin}}})
-		uses := helpers(topFuncs(src))
-		for _, loc := range reAction.FindAllStringIndex(src, -1) {
-			text := block(src, loc[1]-1)
-			fields := map[string]string{}
-			for _, m := range reStrField.FindAllStringSubmatch(text, -1) {
-				if _, seen := fields[m[1]]; !seen {
-					fields[m[1]] = m[2]
-				}
-			}
-			if fields["name"] == "" {
-				continue
-			}
-			id := "action:" + fields["name"]
-			g.add(entity{ID: id, Kind: "action", Label: fields["name"], Confidence: "inferred",
-				Data:     map[string]any{"title": fields["title"], "category": fields["category"], "keywords": fields["keywords"]},
-				Evidence: []evidence{{Kind: "file", Source: in.Plugin, Location: &location{Line: lineOf(src, loc[0])}}}})
-			g.link("registers", "plugin", id, "inferred")
-			use := uses(text)
-			var reads []string
-			for r := range set(reRead, text) {
-				reads = append(reads, r)
-			}
-			sort.Strings(reads)
-			var calls []string
-			rest := text
-			for _, re := range []*regexp.Regexp{reArgv, rePicker, reArgvTable} {
-				for _, m := range re.FindAllStringSubmatch(rest, -1) {
-					calls = append(calls, m[1])
-				}
-				rest = re.ReplaceAllString(rest, "")
-			}
-			// flags appended outside the call, e.g. argv[#argv + 1] = "--client"
-			extra := set(reFlag, rest)
-			for f := range use.flags {
-				extra[f] = true
-			}
-			for _, c := range calls {
-				g.wire(id, g.parseInvocation(literals(c), extra), reads, in.Outputs)
-			}
-			for o := range use.options {
-				g.link("configures", "option:"+o, id, "inferred")
-			}
-			for o := range set(reOpt, text) {
-				g.link("configures", "option:"+o, id, "inferred")
-			}
-		}
+		g.scanPlugin(src, in.Plugin, in.Outputs)
 	}
 
 	for _, rel := range in.Loaders {
