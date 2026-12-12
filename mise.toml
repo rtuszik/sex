@@ -2,7 +2,7 @@
 aube = "2.11.3"
 cocogitto = "7.0.0"
 go = "1.27.5"
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 goreleaser = "2.19.0"
 lua = "5.5.1"
 opengrep = "2.1.0"
