@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [0.6.1](https://github.com/rtuszik/sex/compare/v0.6.0...v0.6.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **rex:** find the current pane from REX_BLOCK, not REX_SESSION ([#33](https://github.com/rtuszik/sex/issues/33)) ([bdb4d4b](https://github.com/rtuszik/sex/commit/bdb4d4b0343fa081f3979810a03867ee91dc4df3))
+
 ## [v0.6.0](https://github.com/rtuszik/sex/compare/ddab10df2d673d6d423f84c3590c841e4af6481d..v0.6.0) - 2026-12-04
 #### Features
 - (**connect**) create panes from sesh.toml (#23) - ([34feb70](https://github.com/rtuszik/sex/commit/34feb70c27cb424c9a1d708167bce889a46a5c7f)) - Robin Tuszik
