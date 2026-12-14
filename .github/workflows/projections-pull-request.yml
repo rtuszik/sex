@@ -1,0 +1,21 @@
+---
+name: projections pull request
+
+on:
+    workflow_run: # zizmor: ignore[dangerous-triggers] compares CI artifacts only; never checks out PR code
+        workflows: [ci]
+        types: [completed]
+
+concurrency:
+    group: projections-pull-request-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+    cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+    pull-request:
+        uses: githubnext/projections/.github/workflows/pull-request.yml@c0d19fff983fc14f23d59643c0fb99c5ca608dd9 # v0.6.0
+        permissions:
+            actions: read # compare: runs and artifacts
+            contents: write # publish: images on projections-snapshots
+            pull-requests: write # comment

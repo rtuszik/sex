@@ -1,0 +1,155 @@
+{
+  "id": "public-api",
+  "title": "sex public API",
+  "extractor": {
+    "sources": [
+      ".github/projections/public-api/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/public-api/extract.go"
+    ]
+  },
+  "renderer": "graph",
+  "inputs": {
+    "plugin": "plugin/sex.lua",
+    "loaders": [
+      "lua/sex.lua",
+      "plugin/loader.lua"
+    ],
+    "outputs": {
+      "sex list": "Item",
+      "sex activity": "ActivityItem"
+    }
+  },
+  "execution": {
+    "scope": [
+      "go.mod",
+      "go.sum",
+      "cmd",
+      "internal",
+      "lua",
+      "plugin"
+    ],
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000
+  },
+  "presentation": {
+    "kinds": {
+      "action": {
+        "noun": {
+          "singular": "plugin action",
+          "plural": "plugin actions"
+        }
+      },
+      "command": {
+        "noun": {
+          "singular": "command",
+          "plural": "commands"
+        }
+      },
+      "flag": {
+        "noun": {
+          "singular": "flag",
+          "plural": "flags"
+        }
+      },
+      "json-field": {
+        "noun": {
+          "singular": "JSON field",
+          "plural": "JSON fields"
+        }
+      },
+      "loader": {
+        "noun": {
+          "singular": "loader",
+          "plural": "loaders"
+        }
+      },
+      "option": {
+        "noun": {
+          "singular": "setup option",
+          "plural": "setup options"
+        }
+      },
+      "plugin": {
+        "noun": {
+          "singular": "plugin",
+          "plural": "plugins"
+        }
+      },
+      "unknown-flag": {
+        "noun": {
+          "singular": "unknown flag",
+          "plural": "unknown flags"
+        }
+      },
+      "configures": {
+        "noun": {
+          "singular": "configures",
+          "plural": "configures"
+        }
+      },
+      "declares": {
+        "noun": {
+          "singular": "declares",
+          "plural": "declares"
+        }
+      },
+      "loads": {
+        "noun": {
+          "singular": "loads",
+          "plural": "loads"
+        }
+      },
+      "outputs": {
+        "noun": {
+          "singular": "outputs",
+          "plural": "outputs"
+        }
+      },
+      "passes": {
+        "noun": {
+          "singular": "flag passed",
+          "plural": "flags passed"
+        }
+      },
+      "reads": {
+        "noun": {
+          "singular": "field read",
+          "plural": "fields read"
+        }
+      },
+      "registers": {
+        "noun": {
+          "singular": "registers",
+          "plural": "registers"
+        }
+      },
+      "runs": {
+        "noun": {
+          "singular": "runs",
+          "plural": "runs"
+        }
+      },
+      "subcommand": {
+        "noun": {
+          "singular": "subcommand",
+          "plural": "subcommands"
+        }
+      }
+    }
+  }
+}
