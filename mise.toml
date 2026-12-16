@@ -10,7 +10,7 @@ rumdl = "0.3.11"
 stylua = "2.6.0"
 yamlfmt = "0.21.0"
 zizmor = "1.33.1"
-"github:githubnext/projections" = "0.6.0"
+"github:githubnext/projections" = "0.7.0"
 
 [settings]
 lockfile = false
