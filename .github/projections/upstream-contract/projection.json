@@ -1,0 +1,172 @@
+{
+  "id": "upstream-contract",
+  "title": "sex upstream contract",
+  "extractor": {
+    "sources": [
+      ".github/projections/upstream-contract/extract.go"
+    ],
+    "access": "files",
+    "command": [
+      "go",
+      "run",
+      ".github/projections/upstream-contract/extract.go"
+    ]
+  },
+  "renderer": "graph",
+  "inputs": {
+    "packages": {
+      "internal/rex": "rex",
+      "internal/sesh": "sesh",
+      "internal/zoxide": "zoxide",
+      "internal/namer": "git"
+    },
+    "configs": {
+      "internal/sesh": "sesh.toml"
+    }
+  },
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ],
+    "timeoutMs": 120000,
+    "scope": [
+      "go.mod",
+      "internal/rex",
+      "internal/sesh",
+      "internal/zoxide",
+      "internal/namer"
+    ]
+  },
+  "presentation": {
+    "kinds": {
+      "tool": {
+        "noun": {
+          "singular": "tool",
+          "plural": "tools"
+        }
+      },
+      "command": {
+        "noun": {
+          "singular": "command",
+          "plural": "commands"
+        }
+      },
+      "flag": {
+        "noun": {
+          "singular": "flag",
+          "plural": "flags"
+        }
+      },
+      "api-method": {
+        "noun": {
+          "singular": "API method",
+          "plural": "API methods"
+        }
+      },
+      "block-method": {
+        "noun": {
+          "singular": "block method",
+          "plural": "block methods"
+        }
+      },
+      "client-action": {
+        "noun": {
+          "singular": "client action",
+          "plural": "client actions"
+        }
+      },
+      "script": {
+        "noun": {
+          "singular": "Lua script",
+          "plural": "Lua scripts"
+        }
+      },
+      "request-field": {
+        "noun": {
+          "singular": "request field",
+          "plural": "request fields"
+        }
+      },
+      "response-field": {
+        "noun": {
+          "singular": "response field",
+          "plural": "response fields"
+        }
+      },
+      "config-file": {
+        "noun": {
+          "singular": "config file",
+          "plural": "config files"
+        }
+      },
+      "config-key": {
+        "noun": {
+          "singular": "config key",
+          "plural": "config keys"
+        }
+      },
+      "calls": {
+        "noun": {
+          "singular": "call",
+          "plural": "calls"
+        }
+      },
+      "declares": {
+        "noun": {
+          "singular": "declares",
+          "plural": "declares"
+        }
+      },
+      "invokes": {
+        "noun": {
+          "singular": "invokes",
+          "plural": "invokes"
+        }
+      },
+      "passes": {
+        "noun": {
+          "singular": "flag passed",
+          "plural": "flags passed"
+        }
+      },
+      "performs": {
+        "noun": {
+          "singular": "performs",
+          "plural": "performs"
+        }
+      },
+      "provides": {
+        "noun": {
+          "singular": "provides",
+          "plural": "provides"
+        }
+      },
+      "reads": {
+        "noun": {
+          "singular": "field read",
+          "plural": "fields read"
+        }
+      },
+      "runs": {
+        "noun": {
+          "singular": "runs",
+          "plural": "runs"
+        }
+      },
+      "sends": {
+        "noun": {
+          "singular": "field sent",
+          "plural": "fields sent"
+        }
+      }
+    }
+  }
+}

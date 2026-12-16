@@ -1,0 +1,88 @@
+---
+name: projections pull request
+
+on:
+    workflow_run: # zizmor: ignore[dangerous-triggers] compares CI artifacts only; never checks out PR code
+        workflows: [ci]
+        types: [completed]
+
+concurrency:
+    group: projections-pull-request-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+    cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+    pull-request:
+        uses: githubnext/projections/.github/workflows/pull-request.yml@4ad9278a0b10b708ac6b95887a1fef238231f631 # v0.7.0
+        permissions:
+            actions: read # compare: runs and artifacts
+            contents: write # publish: images on projections-snapshots
+            pull-requests: write # comment
+        with:
+            html: true
+            max-width: 1280
+
+    artifacts:
+        needs: pull-request
+        if: ${{ !cancelled() && github.event.workflow_run.event == 'pull_request' && needs.pull-request.result == 'success' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            actions: read # viewers artifact
+            pull-requests: read # find the pull request
+        env:
+            GH_TOKEN: ${{ github.token }}
+            REPO: ${{ github.repository }}
+            HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+            HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+            HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+            RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+            VIEWERS: ${{ needs.pull-request.outputs.html || '[]' }}
+        steps:
+            - if: env.VIEWERS != '[]'
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: projections-comparison-${{ github.event.workflow_run.id }}-html
+                  path: viewers
+            - name: publish viewers as pull request artifacts
+              env:
+                  # PR artifact writes take a fine-grained PAT (pull requests: write); GITHUB_TOKEN is refused
+                  ARTIFACTS_TOKEN: ${{ secrets.PR_ARTIFACTS_TOKEN }}
+              run: |
+                  if [ -z "$ARTIFACTS_TOKEN" ]; then
+                      echo "::notice::PR_ARTIFACTS_TOKEN unset; skipping pull request artifacts"
+                      exit 0
+                  fi
+                  pr=$RUN_PR
+                  if [ -z "$pr" ]; then
+                      # fork PRs: workflow_run carries no pull_requests
+                      pr=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" |
+                          jq -rs --arg sha "$HEAD_SHA" --arg repo "$HEAD_REPO" --arg ref "$HEAD_BRANCH" \
+                              '[.[][] | select(.head.sha == $sha and .head.repo.full_name == $repo and .head.ref == $ref) | .number] | if length == 1 then .[0] else empty end')
+                  fi
+                  if [ -z "$pr" ]; then
+                      echo "no single open pull request for $HEAD_REPO:$HEAD_BRANCH at $HEAD_SHA"
+                      exit 0
+                  fi
+                  api() { GH_TOKEN=$ARTIFACTS_TOKEN gh api -H "X-GitHub-Api-Version: 2026-03-10" "$@"; }
+                  keep=()
+                  while read -r viewer; do
+                      id=$(jq -r .id <<<"$viewer")
+                      path=$(jq -r .path <<<"$viewer")
+                      if [[ ! $id =~ ^[a-z0-9-]+$ || $path == *..* ]]; then
+                          echo "::warning::skipped viewer $id"
+                          continue
+                      fi
+                      api --method PUT "repos/$REPO/pulls/$pr/artifacts/projections-$id" \
+                          -f type=embedded_html -f commit_oid="$HEAD_SHA" -F body=@"viewers/$path" >/dev/null
+                      keep+=("projections-$id")
+                      echo "published projections-$id on #$pr"
+                  done < <(jq -c '.[]' <<<"$VIEWERS")
+                  # drop viewers of projections this head no longer changes
+                  api --paginate "repos/$REPO/pulls/$pr/artifacts?commit_oid=all&per_page=100" --jq '.[].name' |
+                      grep '^projections-' | sort -u | while read -r name; do
+                          if [[ " ${keep[*]} " != *" $name "* ]]; then
+                              api --method DELETE "repos/$REPO/pulls/$pr/artifacts/$name" && echo "deleted $name on #$pr"
+                          fi
+                      done
