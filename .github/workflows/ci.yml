@@ -22,7 +22,10 @@ jobs:
             - run: go test -race ./...
             - run: go test -race ./.github/projections/public-api ./.github/projections/upstream-contract
             - uses: githubnext/projections@4ad9278a0b10b708ac6b95887a1fef238231f631 # v0.7.0
+              if: ${{ !cancelled() }}
               with:
+                version: v0.7.0
+                fail-on-error: true
                 trust: true # runs the repo's Go extractors; job is read-only, no token in checkout
             - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
               with:
