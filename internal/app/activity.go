@@ -22,7 +22,8 @@ type ActivityItem struct {
 	Tab       string    `json:"tab"`
 	BlockID   string    `json:"block_id"`
 	State     string    `json:"state"`
-	Kind      string    `json:"kind,omitempty"`
+	Kind      string    `json:"program_kind,omitempty"`
+	Window    string    `json:"window,omitempty"`
 	App       string    `json:"app,omitempty"`
 	Message   string    `json:"message,omitempty"`
 	Progress  *int      `json:"progress,omitempty"`

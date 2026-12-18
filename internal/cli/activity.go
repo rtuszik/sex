@@ -91,6 +91,7 @@ func newActivityPickCmd(g *globals) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVarP(&active, "active", "A", false, "hide idle programs")
+	cmd.Flags().IntP("limit", "n", 0, "show at most N programs")
 	return cmd
 }
 
