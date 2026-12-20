@@ -23,7 +23,7 @@ jobs:
             - run: go test -race ./.github/projections/public-api ./.github/projections/upstream-contract
             - run: echo "GOMODCACHE=$(go env GOMODCACHE)" >> "$GITHUB_ENV"
               if: ${{ !cancelled() }}
-            - uses: githubnext/projections@4ad9278a0b10b708ac6b95887a1fef238231f631 # v0.7.0
+            - uses: githubnext/projections@49be220bab785d5b307a2821fca45f578fd2c402 # v0.8.0
               if: ${{ !cancelled() }}
               with:
                 version: v0.7.0
