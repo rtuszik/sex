@@ -247,6 +247,16 @@ function M.setup(opts)
         end,
     })
 
+    rex.action({
+        name = "sex_refresh",
+        title = "Refresh Sessions (sex)",
+        category = "Sessions",
+        keywords = "sex sesh session refresh reload",
+        run = function(ctx)
+            run_sex(with_client(argv(opts, "list", "--json"), ctx), path)
+        end,
+    })
+
     -- Asks sex for the previous session, then lets the app switch, so Remote Control is not needed.
     rex.action({
         name = "sex_last",

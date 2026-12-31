@@ -35,7 +35,7 @@ func newPluginCmd(version string) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().BoolVar(&source, "source", false, "print the plugin code instead of the loader")
+	cmd.Flags().BoolVar(&source, "raw", false, "print the plugin code instead of the loader")
 	cmd.AddCommand(newPluginInstallCmd())
 	return cmd
 }

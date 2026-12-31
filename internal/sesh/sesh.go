@@ -100,6 +100,7 @@ type SessionConfig struct {
 	Name   string   `toml:"name"`
 	Panes  []string `toml:"panes"`
 	Layout string   `toml:"layout"`
+	Detach bool     `toml:"detach"`
 }
 
 // Config holds the sesh.toml keys sex reads itself; sesh resolves everything else.
