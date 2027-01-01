@@ -9,7 +9,7 @@ prek = "0.6.1"
 rumdl = "0.4.4"
 stylua = "2.6.0"
 yamlfmt = "0.21.0"
-zizmor = "1.33.1"
+zizmor = "1.34.0"
 "github:githubnext/projections" = "0.12.0"
 
 [settings]
