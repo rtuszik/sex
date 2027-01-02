@@ -14,7 +14,7 @@ permissions: {}
 
 jobs:
     pull-request:
-        uses: githubnext/projections/.github/workflows/pull-request.yml@a5a4b2e521c846dc565c538f1d0a781e648fbda4 # v0.12.0
+        uses: githubnext/projections/.github/workflows/pull-request.yml@fbba23b9e0521ae8bfab3d9641f57c4e479443f5 # v0.14.0
         permissions:
             actions: read # compare: runs and artifacts
             contents: read # compare: merge commits
